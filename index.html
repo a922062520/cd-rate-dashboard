@@ -1,1 +1,888 @@
-placeholder
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大額定存牌告儀表板</title>
+<meta name="description" content="本國銀行大額定期存款（1年期固定）牌告利率的每日變化儀表板">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Source+Serif+4:wght@400&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root{color-scheme:light;
+  --color-bg:#f5f6f8;--color-panel:#ffffff;--color-fg:#1b1f27;--color-fg-muted:#5f6b7a;--color-border-line:#e2e6ed;
+  --color-ok:#2f6fdd;--color-warn:#c98f0a;--color-bad:#d9622b;
+  --c1:#2f6fdd;--c2:#e0703b;--c3:#5b6573;--c4:#cf9410;
+  --cds-chart-muted:#b9c0cb;--cds-chart-grid:rgba(95,107,122,.28);--cds-chart-axis:#9aa4b2;--cds-chart-reference:#5f6b7a;
+  --cds-text-secondary:#5f6b7a;--cds-surface-popover:#ffffff;--cds-border:#d6dbe4;--cds-shadow-popover:0 8px 24px rgba(16,24,40,.14);
+  --soft:rgba(27,31,39,.05)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;
+  --color-bg:#11141a;--color-panel:#1a1f27;--color-fg:#e9ecf1;--color-fg-muted:#9aa5b4;--color-border-line:#2b323d;
+  --color-ok:#6ea0ff;--color-warn:#f0c24a;--color-bad:#ff9a66;
+  --c1:#6ea0ff;--c2:#ff9a66;--c3:#a6b0be;--c4:#f0c24a;
+  --cds-chart-muted:#4d586a;--cds-chart-grid:rgba(154,165,180,.22);--cds-chart-axis:#6c7788;--cds-chart-reference:#9aa5b4;
+  --cds-text-secondary:#9aa5b4;--cds-surface-popover:#232a34;--cds-border:#364050;--cds-shadow-popover:0 8px 24px rgba(0,0,0,.45);
+  --soft:rgba(233,236,241,.07)}}
+:root{--font-anthropic-sans:"Noto Sans TC",system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;
+  --font-anthropic-serif:"Source Serif 4","Noto Sans TC",Georgia,serif;
+  --cds-font-size-caption:12px;--cds-font-size-body:14px;--cds-font-size-heading:16px;--cds-font-size-title:36px;--cds-font-weight-medium:500;
+  --cds-gap-xs:4px;--cds-gap-sm:8px;--cds-gap-md:12px;--cds-gap-lg:16px;--cds-gap-xl:24px;
+  --cds-pad-xs:4px;--cds-pad-sm:8px;--cds-pad-md:12px;--cds-pad-lg:16px;--cds-pad-xl:24px;--cds-radius:14px;
+  --cds-dur-slow:.5s;--cds-ease-out:cubic-bezier(.2,.7,.2,1)}
+html{-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(--font-anthropic-sans);font-size:14px;line-height:1.5;
+  padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.dash-select{font:inherit;font-size:13px;color:var(--color-fg);background-color:var(--color-panel);border:1px solid var(--color-border-line);border-radius:8px;padding:4px 8px}
+.dash-skeleton{position:relative;color:transparent!important}
+.dash-skeleton>*{visibility:hidden}
+.dash-skeleton::after{content:"";position:absolute;inset:2px 0;border-radius:6px;background:var(--soft)}
+
+
+.topbar{max-width:1100px;margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;flex:1;min-width:200px}
+.logo{width:38px;height:38px;border-radius:12px;background:var(--soft);border:1px solid var(--color-border-line);display:grid;place-items:center;font-size:20px}
+.brand b{font-size:18px;display:block;line-height:1.2}.brand small{color:var(--color-fg-muted);font-size:12px}
+.pillst{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;font-size:12px;background:var(--soft);color:var(--color-ok);border:1px solid var(--color-border-line)}
+.pillst i{width:7px;height:7px;border-radius:50%;background:currentColor}.pillst.off{color:var(--color-warn)}
+.rbtn{font:inherit;font-size:12px;color:var(--color-fg);background:var(--soft);border:1px solid var(--color-border-line);border-radius:8px;padding:5px 12px;cursor:pointer}.rbtn:hover{border-color:var(--color-ok)}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="brand"><div class="logo">💰</div><div><b>大額定存脈動</b><small>本國銀行 · 1年期固定 · 每日牌告</small></div></div><span class="pillst off" id="pill"><i></i><span id="pilltx">載入中…</span></span><button class="rbtn" id="rbtn" type="button">🔄 重新整理</button></div>
+<style>
+.jv{--up:var(--color-ok);--down:var(--color-bad);--add:var(--color-fg);--mine:var(--color-warn);--soft:color-mix(in srgb,var(--color-fg) 5%,transparent);
+  max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:var(--cds-gap-lg);font-family:var(--font-anthropic-sans);color:var(--color-fg)}
+.jv *{box-sizing:border-box}
+.jv p{margin:0}
+.jv h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(28px,4.2vw,40px);line-height:1.15;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.jv h2{font-size:15px;font-weight:var(--cds-font-weight-medium);margin:0;letter-spacing:.01em}
+.jv .num{font-variant-numeric:tabular-nums}
+
+/* 標頭 */
+.jv .hero{display:flex;flex-direction:column;gap:14px;padding-bottom:var(--cds-gap-lg);border-bottom:1px solid var(--color-border-line)}
+.jv .chips{display:flex;flex-wrap:wrap;gap:8px}
+.jv .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--color-fg-muted);background:var(--soft);border-radius:999px;padding:4px 11px;white-space:nowrap}
+.jv .chip b{color:var(--color-fg);font-weight:var(--cds-font-weight-medium);font-variant-numeric:tabular-nums}
+.jv .lede{font-size:17px;line-height:1.75;max-width:62em;color:var(--color-fg);text-wrap:pretty}
+.jv .lede b{font-weight:var(--cds-font-weight-medium);font-variant-numeric:tabular-nums}
+.jv .lede .u{color:var(--up)} .jv .lede .d{color:var(--down)}
+.jv .mixwrap{display:flex;flex-direction:column;gap:8px;max-width:560px}
+.jv .mix{position:relative;min-height:12px}
+.jv .mixlab{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--color-fg-muted)}
+.jv .mixlab i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:0}
+
+/* 重點數字 */
+.jv .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--cds-gap-md)}
+@media (max-width:640px){.jv .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.jv .tile{--tone:var(--color-fg-muted);position:relative;overflow:hidden;background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:16px 18px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.jv .tile::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--tone)}
+.jv .tile .top{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--color-fg-muted)}
+.jv .tile .g{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font-size:11px;line-height:1;color:var(--tone);background:color-mix(in srgb,var(--tone) 14%,transparent)}
+.jv .tile .val{font-family:var(--font-anthropic-serif);font-weight:400;font-size:44px;line-height:1;font-variant-numeric:tabular-nums;color:var(--color-fg)}
+.jv .tile .val small{font-family:var(--font-anthropic-sans);font-size:13px;color:var(--color-fg-muted);margin-left:4px}
+.jv .tile.up{--tone:var(--up)} .jv .tile.down{--tone:var(--down)} .jv .tile.add{--tone:var(--add)} .jv .tile.stop{--tone:var(--color-fg-muted)}
+
+/* 面板 */
+.jv .grid2{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:var(--cds-gap-lg);align-items:start}
+.jv .grid2b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:var(--cds-gap-lg);align-items:start}
+@media (max-width:860px){.jv .grid2,.jv .grid2b{grid-template-columns:minmax(0,1fr)}}
+.jv .panel{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:20px 22px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.jv .ph{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.jv .unit{font-size:11.5px;color:var(--color-fg-muted);letter-spacing:.04em}
+.jv .hint{color:var(--color-fg-muted);font-size:12.5px;line-height:1.6;margin-top:-6px}
+.jv .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--color-fg-muted)}
+.jv .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.jv .legend .h{border:2px solid var(--cds-chart-axis);background:var(--color-panel)}
+.jv .legend .up{background:var(--up)} .jv .legend .down{background:var(--down)}
+
+/* 圖表 */
+.jv .chart{position:relative;min-height:140px;width:100%}
+.jv .chart svg{display:block;max-width:100%;overflow:visible}
+.jv .chart .axis text{fill:var(--cds-text-secondary);font-size:11px;font-family:var(--font-anthropic-sans)}
+.jv .chart .axis path{display:none}
+.jv .chart .axis line{stroke:var(--cds-chart-axis)}
+.jv .chart .grid line{stroke:var(--cds-chart-grid);stroke-dasharray:2 3}
+.jv .chart .zero{stroke:var(--cds-chart-reference);stroke-width:1.25}
+.jv .chart text{font-family:var(--font-anthropic-sans);fill:var(--color-fg)}
+.jv .chart .l1{font-size:12.5px;font-weight:500}
+.jv .chart .l2{font-size:11px;fill:var(--cds-text-secondary)}
+.jv .chart .v{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.jv .chart .track{fill:var(--soft)}
+.jv .chart .band{fill:transparent}
+.jv .chart .row:hover .band{fill:var(--soft)}
+.jv .chart .mine .band{fill:color-mix(in srgb,var(--mine) 12%,transparent)}
+.jv .chart .mine .l1{font-weight:700}
+.jv .tag{font-size:10px;font-weight:600;fill:var(--mine)}
+.jv .tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);color:var(--color-fg);font-size:12px;line-height:1.5;padding:7px 10px;border-radius:8px;white-space:nowrap;z-index:5;font-variant-numeric:tabular-nums}
+.jv .note{color:var(--color-fg-muted);padding:16px 0;font-size:13px}
+
+/* 三信卡 */
+.jv .mine-card{border-color:color-mix(in srgb,var(--mine) 45%,var(--color-border-line))}
+.jv .rankbig{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.jv .rankbig .pre,.jv .rankbig .post{font-size:15px;color:var(--color-fg-muted)}
+.jv .rankbig b{font-family:var(--font-anthropic-serif);font-weight:400;font-size:64px;line-height:.95;font-variant-numeric:tabular-nums;color:var(--mine)}
+.jv .rankbig .post b{font-family:var(--font-anthropic-sans);font-size:15px;color:var(--color-fg);font-weight:var(--cds-font-weight-medium)}
+.jv .sub{font-size:12px;color:var(--color-fg-muted);text-transform:none;letter-spacing:.04em;margin-top:4px}
+
+/* 表格 */
+.jv .tw{overflow-x:auto;margin:0 -4px}
+.jv table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.jv th{text-align:left;font-weight:500;font-size:11.5px;color:var(--color-fg-muted);padding:8px 10px;border-bottom:1px solid var(--color-border-line);white-space:nowrap;letter-spacing:.03em}
+.jv td{padding:9px 10px;border-bottom:1px solid color-mix(in srgb,var(--color-border-line) 60%,transparent);white-space:nowrap}
+.jv tbody tr:last-child td{border-bottom:0}
+.jv tbody tr:hover td{background:var(--soft)}
+.jv th.n,.jv td.n{text-align:right}
+.jv td.q{color:var(--color-fg-muted)}
+.jv td.bp-up{color:var(--up);font-weight:600} .jv td.bp-down{color:var(--down);font-weight:600}
+.jv tr.mine td{background:color-mix(in srgb,var(--mine) 10%,transparent)}
+.jv tr.mine td:first-child{font-weight:700}
+.jv .pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:500;color:var(--tone);background:color-mix(in srgb,var(--tone) 13%,transparent)}
+.jv .pill.up{--tone:var(--up)} .jv .pill.down{--tone:var(--down)} .jv .pill.add{--tone:var(--add)} .jv .pill.stop{--tone:var(--color-fg-muted)}
+.jv .ladder td:last-child{font-family:var(--font-anthropic-serif);font-size:18px}
+.jv .foot{font-size:12px;color:var(--color-fg-muted);line-height:1.7;padding-top:4px}
+.jv button.tile{font:inherit;color:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.jv button.tile:hover{border-color:var(--tone)}
+.jv button.tile:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+.jv button.tile.on{border-color:var(--tone);background:color-mix(in srgb,var(--tone) 9%,var(--color-panel))}
+.jv .typing button.tile:not(.on){opacity:.55}
+.jv .tile .hintx{font-size:11px;color:var(--color-fg-muted);margin-top:2px}
+.jv .howto{font-size:12px;color:var(--color-fg-muted)}
+.jv .howto kbd{font-family:inherit;font-size:11px;border:1px solid var(--color-border-line);border-bottom-width:2px;border-radius:4px;padding:0 5px}
+.jv .selbar{position:sticky;top:8px;z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px 8px 14px;border-radius:999px;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);font-size:13px;align-self:flex-start;max-width:100%}
+.jv .selbar b{font-weight:600}
+.jv .selbar button,.jv .seg button{font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg);border-radius:999px;padding:3px 10px}
+.jv .selbar button:hover,.jv .seg button:hover{border-color:var(--color-fg-muted)}
+.jv .seg{display:inline-flex;gap:4px}
+.jv .seg button[aria-pressed="true"]{background:var(--color-fg);color:var(--color-bg);border-color:var(--color-fg)}
+.jv .chart .row{cursor:pointer;outline:none}
+.jv .chart .row.dim{opacity:.22}
+.jv .chart .row.sel .band{fill:color-mix(in srgb,var(--color-fg) 9%,transparent)}
+.jv .chart .row:focus-visible .band{stroke:var(--color-fg);stroke-width:1.5}
+.jv .mix rect{cursor:pointer}
+.jv table[data-sortable] th[data-field]{cursor:pointer;user-select:none}
+.jv table[data-sortable] th[data-field]:hover{color:var(--color-fg)}
+.jv th[aria-sort="ascending"]::after{content:" ↑"} .jv th[aria-sort="descending"]::after{content:" ↓"}
+.jv tbody tr[tabindex]{cursor:pointer}
+.jv tr.sel td{background:color-mix(in srgb,var(--color-fg) 8%,transparent)}
+.jv td.empty{color:var(--color-fg-muted);text-align:center;padding:18px}
+.jv .filters{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:12px 16px;background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius)}
+.jv .filters .flab{font-size:13px;font-weight:var(--cds-font-weight-medium)}
+.jv .filters label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--color-fg-muted)}
+.jv .filters .seg button{padding:4px 12px}
+.jv .filters .reset{font:inherit;font-size:12px;cursor:pointer;border:0;background:transparent;color:var(--color-fg-muted);text-decoration:underline;padding:4px}
+.jv .filters .reset:hover{color:var(--color-fg)}
+.jv .filters .reset:disabled{opacity:.4;cursor:default;text-decoration:none}
+.jv .tiers{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--color-border-line);padding-top:16px}
+.jv .tiers h3{margin:0;font-size:14px;font-weight:var(--cds-font-weight-medium)}
+.jv .tierlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.jv .tier{border:1px solid var(--color-border-line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0;cursor:pointer;font-size:12.5px;line-height:1.55;outline:none}
+.jv .tier:hover{background:var(--soft)}
+.jv .tier:focus-visible{border-color:var(--color-fg)}
+.jv .tier.mine{background:color-mix(in srgb,var(--mine) 10%,transparent);border-color:color-mix(in srgb,var(--mine) 40%,var(--color-border-line))}
+.jv .tier.sel{border-color:var(--color-fg)}
+.jv .tier .th2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jv .tier .th2 b{font-size:13.5px}
+.jv .tier .tag2{font-size:11px;padding:1px 8px;border-radius:999px;color:var(--color-fg);background:var(--soft);white-space:nowrap}
+.jv .tier .ln{display:flex;gap:8px;min-width:0}
+.jv .tier .ln em{font-style:normal;flex:none;width:2.6em;color:var(--color-fg-muted)}
+.jv .tier .ln span{min-width:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.jv .tier .ln.st span{color:var(--color-fg-muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--color-fg-muted) 50%,transparent)}
+.jv .insights{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:18px 22px;display:flex;flex-direction:column;gap:6px}
+.jv .insights .ih{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.jv .ins{--tone:var(--color-fg-muted);display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:4px 14px;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--color-border-line) 70%,transparent);align-items:baseline}
+.jv .ins:first-of-type{border-top:0}
+@media (max-width:560px){.jv .ins{grid-template-columns:minmax(0,1fr)}}
+.jv .ins.up{--tone:var(--up)} .jv .ins.down{--tone:var(--down)}
+.jv .ins .ilab{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:var(--cds-font-weight-medium);color:var(--color-fg)}
+.jv .ins .ilab::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--tone);flex:none}
+.jv .ins p{font-size:14.5px;line-height:1.7;text-wrap:pretty}
+.jv .ins p b{font-weight:var(--cds-font-weight-medium);font-variant-numeric:tabular-nums}
+.jv .ins.mine{background:color-mix(in srgb,var(--mine) 9%,transparent);margin:0 -12px;padding:10px 12px;border-radius:8px;border-top-color:transparent}
+.jv .ins.mine+.ins{border-top-color:transparent}
+@media (prefers-reduced-motion:no-preference){.jv .chart .row{transition:opacity .2s}}
+@media (prefers-reduced-motion:no-preference){.jv .grow{transform-origin:left center;animation:jvgrow var(--cds-dur-slow,.5s) var(--cds-ease-out,ease-out) both}@keyframes jvgrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}}
+</style>
+<main class="jv">
+  <header class="hero">
+    <div class="chips">
+      <span class="chip">查詢日 <b data-draw="sum" data-source="summary" data-field="date" data-row="0">—</b></span>
+      <span class="chip">比對基準日 <b data-draw="sum" data-source="summary" data-field="prev" data-row="0">—</b></span>
+      <span class="chip">本國銀行 · 定期存款 · 1年期固定 · 大額</span>
+      <span class="chip">額度區間 <b data-draw="range">—</b></span>
+    </div>
+    <h1 id="title">大額定存牌告儀表板</h1>
+    <p class="lede" id="takeaway">今日有 <b data-draw="sum" data-source="summary" data-field="banks_changed" data-row="0">—</b> 家銀行調整大額利率，其中調升 <b class="u" data-draw="sum" data-source="summary" data-field="up" data-row="0">—</b> 筆、調降 <b class="d" data-draw="sum" data-source="summary" data-field="down" data-row="0">—</b> 筆；另有 <b data-draw="sum" data-source="summary" data-field="added" data-row="0">—</b> 筆新增、<b data-draw="sum" data-source="summary" data-field="removed" data-row="0">—</b> 筆停止報價。三信銀以最高大額利率計，在 <b data-draw="sum" data-source="summary" data-field="n_banks" data-row="0">—</b> 家有報價的銀行中排第 <b data-draw="sum" data-source="summary" data-field="san_rank" data-row="0">—</b>。</p>
+    <div class="mixwrap" id="mix">
+      <div class="mix" data-draw="mix" data-source="summary"></div>
+      <div class="mixlab"><span><i class="mk-up"></i>調升</span><span><i class="mk-down"></i>調降</span><span><i class="mk-add"></i>新增報價</span><span><i class="mk-stop"></i>停止報價</span></div>
+    </div>
+  </header>
+
+  <section class="insights" id="insights" aria-labelledby="h-ins">
+    <div class="ih"><h2 id="h-ins">今日差異重點</h2><span class="unit">額度區間：<b data-draw="range">—</b></span></div>
+    <div data-draw="insights" data-source="insights" style="min-height:120px"></div>
+  </section>
+
+  <div class="filters" role="group" aria-label="額度篩選">
+    <span class="flab">額度區間</span>
+    <div class="seg" role="group" aria-label="常用區間">
+      <button type="button" data-amt="0,0" aria-pressed="true">全部</button>
+      <button type="button" data-amt="0,1000" aria-pressed="false">1仟萬以下</button>
+      <button type="button" data-amt="1000,10000" aria-pressed="false">1仟萬–1億</button>
+      <button type="button" data-amt="10000,0" aria-pressed="false">1億以上</button>
+    </div>
+    <label>至少 <select class="dash-select" id="amtmin" aria-label="額度下限"><option value="0">不限</option><option value="100">1佰萬</option><option value="300">3佰萬</option><option value="500">5佰萬</option><option value="1000">1仟萬</option><option value="3000">3仟萬</option><option value="5000">5仟萬</option><option value="10000">1億</option><option value="20000">2億</option><option value="50000">5億</option></select></label>
+    <label>至多 <select class="dash-select" id="amtmax" aria-label="額度上限"><option value="0">不限</option><option value="100">1佰萬</option><option value="300">3佰萬</option><option value="500">5佰萬</option><option value="1000">1仟萬</option><option value="3000">3仟萬</option><option value="5000">5仟萬</option><option value="10000">1億</option><option value="20000">2億</option><option value="50000">5億</option></select></label>
+    <button type="button" class="reset" id="amtreset">重設</button>
+  </div>
+
+  <section class="tiles" id="kpis" aria-label="今日異動件數">
+    <button type="button" class="tile up" data-type="調升" aria-pressed="false"><div class="top"><span class="g">▲</span>調升</div><b class="val"><span data-draw="sum" data-source="summary" data-field="up" data-row="0">—</span><small>筆</small></b><span class="hintx">點選篩選</span></button>
+    <button type="button" class="tile down" data-type="調降" aria-pressed="false"><div class="top"><span class="g">▼</span>調降</div><b class="val"><span data-draw="sum" data-source="summary" data-field="down" data-row="0">—</span><small>筆</small></b><span class="hintx">點選篩選</span></button>
+    <button type="button" class="tile add" data-type="新增報價" aria-pressed="false"><div class="top"><span class="g">＋</span>新增報價</div><b class="val"><span data-draw="sum" data-source="summary" data-field="added" data-row="0">—</span><small>筆</small></b><span class="hintx">點選篩選</span></button>
+    <button type="button" class="tile stop" data-type="停止報價" aria-pressed="false"><div class="top"><span class="g">－</span>停止報價</div><b class="val"><span data-draw="sum" data-source="summary" data-field="removed" data-row="0">—</span><small>筆</small></b><span class="hintx">點選篩選</span></button>
+  </section>
+  <p class="howto">點選任一銀行（圖表或表格的列）可在所有圖表中聚焦；點選上方件數可只看該類異動；按 <kbd>Esc</kbd> 清除。</p>
+  <div class="selbar" hidden aria-live="polite">正在查看 <b data-draw="selname"></b><button type="button" id="jv-clear">清除篩選</button></div>
+
+  <div class="grid2">
+    <section class="panel" id="moves">
+      <div class="ph"><h2>今日利率調整</h2><span class="unit">單位：bp（0.01 個百分點）</span></div>
+      <p class="hint">每列為一個銀行與額度；向右為調升、向左為調降。</p>
+      <div class="chart" data-draw="moveschart" data-source="moves"></div>
+      <div class="tiers" id="tiers">
+        <h3>級距變動</h3>
+        <p class="hint">銀行重新設定額度級距（停止舊級距、新增新級距）時，前後沒有同一個額度可以比較，所以不列入上方的調升、調降。</p>
+        <div class="tierlist" data-draw="tierlist" data-source="tiers"></div>
+      </div>
+    </section>
+    <section class="panel mine-card" id="sanshin">
+      <div class="ph"><h2>三信銀位置</h2><span class="unit">依各行最高大額利率</span></div>
+      <div>
+        <div class="rankbig"><span class="pre">第</span><b data-draw="sum" data-source="summary" data-field="san_rank" data-row="0">—</b><span class="post">名 ／ <b data-draw="sum" data-source="summary" data-field="n_banks" data-row="0">—</b> 家</span></div>
+        <p class="sub">同利率同名次；只計入所選額度區間內有報價的銀行</p>
+      </div>
+      <div class="tw">
+        <table class="ladder" data-source="sanshin" data-row-key="quota">
+          <thead><tr><th data-field="quota">大額級距</th><th class="n" data-field="rate">利率 %</th></tr></thead>
+          <tbody data-draw="santable"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" id="compare">
+    <div class="ph"><h2>各銀行最高大額利率：前次 → 今日</h2><span class="unit">單位：%</span></div>
+    <p class="hint">只列最高利率有變動的銀行；新增或停止某個額度的報價，也會讓最高利率移動。</p>
+    <div class="legend"><span><i class="h"></i>前次基準日</span><span><i class="up"></i>今日（上升）</span><span><i class="down"></i>今日（下降）</span></div>
+    <div class="chart" data-draw="cmpchart" data-source="bankcmp"></div>
+  </section>
+
+  <div class="grid2b">
+    <section class="panel" id="rank">
+      <div class="ph"><h2>最高大額利率排行</h2><div class="seg" role="group" aria-label="顯示範圍"><button type="button" data-rank="top" aria-pressed="true">前 12 名</button><button type="button" data-rank="all" aria-pressed="false">全部</button></div></div>
+      <div class="chart" data-draw="rankchart" data-source="ranking"></div>
+    </section>
+    <section class="panel" id="detail">
+      <div class="ph"><h2>異動明細</h2><span class="unit">今日全部異動</span></div>
+      <div class="tw">
+        <table data-source="moves" data-row-key="key" data-sortable>
+          <thead><tr><th data-field="bank">銀行</th><th data-field="quota">額度</th><th data-field="type">類型</th><th class="n" data-field="prev">原 %</th><th class="n" data-field="now">新 %</th><th class="n" data-field="bp">bp</th></tr></thead>
+          <tbody data-draw="movetable"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <p class="foot">資料來源：中央銀行牌告利率資訊網（本國銀行／定期存款／1年／固定／大額），每日紀錄於 Google 試算表。資料僅供參考，實際利率以各銀行揭示為準；網站未提供利率生效日，本頁不推測調整原因。<br><span id="jv-src">資料載入中…</span></p>
+</main>
+
+<script>
+
+/* ===== 在瀏覽器內重現原儀表板的 dash 介面（資料讀取、計算、重繪）===== */
+(function () {
+  const loaders = {}, calcs = {}, draws = {}, onDataFns = [];
+  const store = {};
+  let params = { amtmin: 0, amtmax: 0 }, cache = {};
+  const api = {
+    colors: ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)'],
+    loader(id, o) { loaders[id] = o; },
+    calc(id, o) { calcs[id] = o; },
+    data(id) {
+      if (calcs[id]) {
+        if (cache[id]) return cache[id];
+        const ins = calcs[id].inputs.map((i) => api.data(i));
+        const bad = ins.find((x) => x.status !== 'ok');
+        let r;
+        if (bad) r = { status: bad.status, data: null };
+        else { try { r = { status: 'ok', data: calcs[id].fn(...ins.map((x) => x.data)) }; } catch (e) { console.error(id, e); r = { status: 'error', data: null }; } }
+        cache[id] = r; return r;
+      }
+      return store[id] || { status: 'loading', data: [] };
+    },
+    params() { return { ...params }; },
+    setParams(p) { Object.assign(params, p); cache = {}; render(); },
+    resetParams() { params = { amtmin: 0, amtmax: 0 }; cache = {}; render(); },
+    onData(fn) { onDataFns.push(fn); },
+    draw(name, fn) { if (fn) { draws[name] = fn; return; } run(name); },
+    setLink() {}, refresh() {}
+  };
+  function run(name) { const f = draws[name]; if (!f) return; document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => { try { f(el); } catch (e) { console.error(name, e); } }); }
+  function render() { onDataFns.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); Object.keys(draws).forEach(run); }
+  window.dash = api;
+  window.__dashInternals = {
+    set(id, status, data) { store[id] = { status, data }; cache = {}; },
+    loaderRows(id, values) { return loaders[id].fn({ answer: { values } }).data; },
+    render
+  };
+  let t;
+  new ResizeObserver(() => { clearTimeout(t); t = setTimeout(render, 120); }).observe(document.body);
+})();
+
+const SNAPSHOT = {"date":"2026-12-09","latest":[["2026-12-09","103新光銀","定期存款","1年","5億","2.600"],["2026-12-09","101瑞興銀","定期存款","1年","5仟萬","2.500"],["2026-12-09","826樂天銀","定期存款","1年","1佰萬","2.350"],["2026-12-09","054京城銀","定期存款","1年","9佰萬","2.300"],["2026-12-09","102華泰銀","定期存款","1年","9佰萬","2.300"],["2026-12-09","823將來銀","定期存款","1年","3佰萬","2.300"],["2026-12-09","048王道銀","定期存款","1年","3億","2.250"],["2026-12-09","053台中銀","定期存款","1年","5仟萬","2.190"],["2026-12-09","050臺灣企銀","定期存款","1年","1億4仟萬","2.100"],["2026-12-09","808玉山銀","定期存款","1年","2億","2.050"],["2026-12-09","103新光銀","定期存款","1年","3佰萬","2.000"],["2026-12-09","103新光銀","定期存款","1年","5仟萬","2.000"],["2026-12-09","103新光銀","定期存款","1年","1億","2.000"],["2026-12-09","147三信銀","定期存款","1年","3仟萬","1.950"],["2026-12-09","822中國信託","定期存款","1年","5億","1.950"],["2026-12-09","822中國信託","定期存款","1年","10億","1.950"],["2026-12-09","050臺灣企銀","定期存款","1年","2億5仟萬","1.910"],["2026-12-09","013國泰世華","定期存款","1年","2億","1.900"],["2026-12-09","013國泰世華","定期存款","1年","1億","1.860"],["2026-12-09","147三信銀","定期存款","1年","1仟萬","1.850"],["2026-12-09","822中國信託","定期存款","1年","1億5仟萬","1.820"],["2026-12-09","013國泰世華","定期存款","1年","5仟萬","1.810"],["2026-12-09","118板信銀","定期存款","1年","1億","1.800"],["2026-12-09","810星展(台灣)","定期存款","1年","1仟6佰萬","1.800"],["2026-12-09","810星展(台灣)","定期存款","1年","5仟萬","1.800"],["2026-12-09","013國泰世華","定期存款","1年","3仟萬","1.795"],["2026-12-09","054京城銀","定期存款","1年","1億","1.780"],["2026-12-09","108陽信銀","定期存款","1年","2億","1.780"],["2026-12-09","108陽信銀","定期存款","1年","1億","1.760"],["2026-12-09","812台新銀","定期存款","1年","2億","1.760"],["2026-12-09","011上海商銀","定期存款","1年","5佰萬","1.700"],["2026-12-09","011上海商銀","定期存款","1年","4仟萬","1.700"],["2026-12-09","011上海商銀","定期存款","1年","2億","1.700"],["2026-12-09","050臺灣企銀","定期存款","1年","9佰萬","1.700"],["2026-12-09","053台中銀","定期存款","1年","2仟萬","1.700"],["2026-12-09","053台中銀","定期存款","1年","2億","1.700"],["2026-12-09","809凱基銀","定期存款","1年","2億","1.700"],["2026-12-09","054京城銀","定期存款","1年","2仟萬","1.680"],["2026-12-09","812台新銀","定期存款","1年","2佰萬","1.635"],["2026-12-09","005土銀","定期存款","1年","2億","1.600"],["2026-12-09","809凱基銀","定期存款","1年","3仟萬","1.520"],["2026-12-09","048王道銀","定期存款","1年","5仟萬","1.500"],["2026-12-09","048王道銀","定期存款","1年","3仟萬","1.450"],["2026-12-09","081匯豐(台灣)","定期存款","1年","3佰萬","1.075"],["2026-12-09","805遠東銀","定期存款","1年","5佰萬","0.900"],["2026-12-09","007一銀","定期存款","1年","3佰萬","0.875"],["2026-12-09","016高雄銀","定期存款","1年","1億","0.870"],["2026-12-09","809凱基銀","定期存款","1年","3佰萬","0.860"],["2026-12-09","005土銀","定期存款","1年","3佰萬","0.830"],["2026-12-09","050臺灣企銀","定期存款","1年","3佰萬","0.825"],["2026-12-09","006合庫","定期存款","1年","5佰萬","0.815"],["2026-12-09","009彰銀","定期存款","1年","3佰萬","0.800"],["2026-12-09","118板信銀","定期存款","1年","3仟萬","0.800"],["2026-12-09","048王道銀","定期存款","1年","3佰萬","0.795"],["2026-12-09","054京城銀","定期存款","1年","4佰萬","0.780"],["2026-12-09","108陽信銀","定期存款","1年","3仟萬","0.780"],["2026-12-09","018農金","定期存款","1年","5佰萬","0.775"],["2026-12-09","816安泰銀行","定期存款","1年","5佰萬","0.775"],["2026-12-09","004臺銀","定期存款","1年","5佰萬","0.770"],["2026-12-09","008華銀","定期存款","1年","3佰萬","0.770"],["2026-12-09","016高雄銀","定期存款","1年","3佰萬","0.760"],["2026-12-09","102華泰銀","定期存款","1年","1仟萬","0.750"],["2026-12-09","101瑞興銀","定期存款","1年","1仟萬","0.715"],["2026-12-09","803聯邦銀","定期存款","1年","5佰萬","0.690"],["2026-12-09","017兆豐","定期存款","1年","3佰萬","0.685"],["2026-12-09","013國泰世華","定期存款","1年","3佰萬","0.680"],["2026-12-09","806元大銀","定期存款","1年","1仟萬","0.680"],["2026-12-09","807永豐銀","定期存款","1年","1仟萬","0.670"],["2026-12-09","812台新銀","定期存款","1年","3佰萬","0.670"],["2026-12-09","822中國信託","定期存款","1年","5佰萬","0.670"],["2026-12-09","012台北富邦","定期存款","1年","3佰萬","0.665"],["2026-12-09","822中國信託","定期存款","1年","1仟萬","0.665"],["2026-12-09","012台北富邦","定期存款","1年","3仟萬","0.660"],["2026-12-09","808玉山銀","定期存款","1年","3佰萬","0.660"],["2026-12-09","810星展(台灣)","定期存款","1年","1仟5佰萬","0.450"],["2026-12-09","052渣打銀","定期存款","1年","5佰萬","0.330"],["2026-12-09","018農金","定期存款","1年","1億","--"],["2026-12-09","021花旗(台灣)","--","--","--","--"],["2026-12-09","701中華郵政","--","--","--","--"],["2026-12-09","824連線銀","--","--","--","--"]],"changes":[["2026-12-09","2026-12-08","823將來銀","3佰萬","調升","0.900","2.300","140"],["2026-12-09","2026-12-08","103新光銀","5億","調升","2.000","2.600","60"],["2026-12-09","2026-12-08","101瑞興銀","5仟萬","調升","1.960","2.500","54"],["2026-12-09","2026-12-08","050臺灣企銀","9佰萬","調降","2.300","1.700","-60"],["2026-12-09","2026-12-08","822中國信託","5億","調降","2.000","1.950","-5"],["2026-12-09","2026-12-08","048王道銀","3億","新增報價","--","2.250",""],["2026-12-09","2026-12-08","053台中銀","5仟萬","新增報價","--","2.190",""],["2026-12-09","2026-12-08","050臺灣企銀","1億4仟萬","新增報價","--","2.100",""],["2026-12-09","2026-12-08","808玉山銀","2億","新增報價","--","2.050",""],["2026-12-09","2026-12-08","050臺灣企銀","2億5仟萬","新增報價","--","1.910",""],["2026-12-09","2026-12-08","822中國信託","1億5仟萬","新增報價","--","1.820",""],["2026-12-09","2026-12-08","812台新銀","2億","新增報價","--","1.760",""],["2026-12-09","2026-12-08","005土銀","2億","新增報價","--","1.600",""],["2026-12-09","2026-12-08","805遠東銀","5億","停止報價","2.020","--",""],["2026-12-09","2026-12-08","822中國信託","1億","停止報價","2.000","--",""],["2026-12-09","2026-12-08","822中國信託","2億","停止報價","2.000","--",""],["2026-12-09","2026-12-08","822中國信託","8億","停止報價","2.000","--",""],["2026-12-09","2026-12-08","822中國信託","17億","停止報價","2.000","--",""],["2026-12-09","2026-12-08","822中國信託","6億","停止報價","1.950","--",""],["2026-12-09","2026-12-08","050臺灣企銀","4仟5佰萬","停止報價","1.850","--",""],["2026-12-09","2026-12-08","005土銀","3億","停止報價","1.800","--",""],["2026-12-09","2026-12-08","006合庫","3億","停止報價","1.800","--",""],["2026-12-09","2026-12-08","807永豐銀","15億","停止報價","1.800","--",""]]};
+
+
+const fmt3 = d3.format('.3f');
+const fmtBp = d3.format('+.1f');
+function note(el, msg) { const p = document.createElement('p'); p.className = 'note'; p.textContent = msg; el.replaceChildren(p); }
+function ready(el, id) {
+  const g = dash.data(id);
+  el.classList.toggle('dash-skeleton', g.status === 'loading');
+  if (g.status === 'loading') return null;
+  if (g.status === 'error') { note(el, '資料載入失敗，請稍後重新整理。'); return null; }
+  if (g.status !== 'ok') { note(el, '需要連線或授權後才會顯示。'); return null; }
+  if (!g.data.length) { note(el, '目前沒有資料。'); return null; }
+  return g.data;
+}
+function tipFor(el) {
+  const t = document.createElement('div'); t.className = 'tip'; t.hidden = true; el.append(t);
+  return {
+    show(ev, txt) {
+      t.textContent = txt; t.hidden = false;
+      const b = el.getBoundingClientRect();
+      let x = ev.clientX - b.left + 12; const y = ev.clientY - b.top + 14;
+      x = Math.max(0, Math.min(x, b.width - t.offsetWidth));
+      t.style.left = x + 'px'; t.style.top = y + 'px';
+    },
+    hide() { t.hidden = true; }
+  };
+}
+function mkSvg(W, H, label) {
+  return d3.create('svg').attr('width', W).attr('height', H).attr('viewBox', [0, 0, W, H]).attr('role', 'img').attr('aria-label', label);
+}
+const CELL = (tr, text, cls) => { const td = document.createElement('td'); td.textContent = text; if (cls) td.className = cls; tr.append(td); return td; };
+
+/* ---------- 讀取試算表：把 get_values 的二維陣列轉成列 ---------- */
+const LOADER_DESC = '第一列是欄名，其餘每列轉成一筆資料；「--」與空白視為沒有報價。';
+dash.loader('latest', { description: LOADER_DESC, fn: ({ answer }) => {
+  const v = (answer && answer.values) || [];
+  if (!v.length) throw new Error('試算表沒有資料');
+  const cols = v[0], nc = new Set(['固定利率(%)']);
+  const num = (x) => { if (x === undefined || x === null || x === '' || x === '--') return null; const n = parseFloat(x); return isNaN(n) ? null : n; };
+  const data = v.slice(1).filter((r) => r.length && r[0]).map((r) => { const o = {}; cols.forEach((c, i) => { o[c] = nc.has(c) ? num(r[i]) : (r[i] === undefined ? '' : String(r[i])); }); return o; });
+  return { data, columns: cols };
+} });
+dash.loader('history', { description: LOADER_DESC, fn: ({ answer }) => {
+  const v = (answer && answer.values) || [];
+  if (!v.length) throw new Error('試算表沒有資料');
+  const cols = v[0], nc = new Set(['固定利率(%)']);
+  const num = (x) => { if (x === undefined || x === null || x === '' || x === '--') return null; const n = parseFloat(x); return isNaN(n) ? null : n; };
+  const data = v.slice(1).filter((r) => r.length && r[0]).map((r) => { const o = {}; cols.forEach((c, i) => { o[c] = nc.has(c) ? num(r[i]) : (r[i] === undefined ? '' : String(r[i])); }); return o; });
+  return { data, columns: cols };
+} });
+dash.loader('changes', { description: LOADER_DESC, fn: ({ answer }) => {
+  const v = (answer && answer.values) || [];
+  if (!v.length) throw new Error('試算表沒有資料');
+  const cols = v[0], nc = new Set(['原利率(%)', '新利率(%)', '增減(bp)']);
+  const num = (x) => { if (x === undefined || x === null || x === '' || x === '--') return null; const n = parseFloat(x); return isNaN(n) ? null : n; };
+  const data = v.slice(1).filter((r) => r.length && r[0]).map((r) => { const o = {}; cols.forEach((c, i) => { o[c] = nc.has(c) ? num(r[i]) : (r[i] === undefined ? '' : String(r[i])); }); return o; });
+  return { data, columns: cols };
+} });
+
+/* ---------- 計算 ---------- */
+dash.calc('moves', { title: '本日異動明細', description: '異動紀錄中最新查詢日的全部異動，調升、調降在前。', inputs: ['changes'],
+  fn: (changes) => {
+    const p = dash.params() || {}; const amt = (q) => { const m = /^(?:(\d+)億)?(?:(\d+)仟)?(?:(\d+)佰)?萬?$/.exec(q || ''); return m && (m[1] || m[2] || m[3]) ? (+(m[1] || 0)) * 10000 + (+(m[2] || 0)) * 1000 + (+(m[3] || 0)) * 100 : NaN; }; const inr = (q, p) => { const lo = p.amtmin || 0, hi = p.amtmax || 0; if (!lo && !hi) return true; const a = amt(q); return !isNaN(a) && a >= lo && (!hi || a <= hi); };
+    if (!changes.length) return [];
+    const date = changes.map((r) => r['查詢日期']).sort().pop();
+    const order = { '調升': 0, '調降': 1, '新增報價': 2, '停止報價': 3 };
+    return changes.filter((r) => r['查詢日期'] === date && inr(r['額度'], p)).map((r) => ({
+      key: r['銀行'] + '|' + r['額度'] + '|' + r['異動類型'], date, bank: r['銀行'].replace(/^\d+/, ''), quota: r['額度'],
+      type: r['異動類型'], prev: r['原利率(%)'], now: r['新利率(%)'], bp: r['增減(bp)'], sanshin: /三信/.test(r['銀行'])
+    })).sort((a, b) => (order[a.type] - order[b.type]) || (a.type === '調升' ? b.bp - a.bp : a.type === '調降' ? a.bp - b.bp : 0) || a.bank.localeCompare(b.bank));
+  } });
+
+dash.calc('tiers', { title: '級距變動', description: '今日新增或停止報價的額度，依銀行彙整；同一家銀行同時有停止與新增者標為級距重設。', inputs: ['moves'],
+  fn: (moves) => {
+    const amt = (q) => { const m = /^(?:(\d+)億)?(?:(\d+)仟)?(?:(\d+)佰)?萬?$/.exec(q || ''); return m && (m[1] || m[2] || m[3]) ? (+(m[1] || 0)) * 10000 + (+(m[2] || 0)) * 1000 + (+(m[3] || 0)) * 100 : 0; };
+    const by = {};
+    moves.filter((r) => r.type === '新增報價' || r.type === '停止報價').forEach((r) => {
+      const o = by[r.bank] = by[r.bank] || { bank: r.bank, sanshin: r.sanshin, stopped: [], added: [] };
+      if (r.type === '停止報價') o.stopped.push({ q: r.quota, v: r.prev }); else o.added.push({ q: r.quota, v: r.now });
+    });
+    const fmt = (a) => a.sort((x, y) => amt(x.q) - amt(y.q)).map((x) => x.q + ' ' + (x.v === null ? '—' : x.v.toFixed(3))).join('、');
+    return Object.values(by).map((o) => ({ bank: o.bank, sanshin: o.sanshin, kind: o.stopped.length && o.added.length ? '級距重設' : (o.added.length ? '僅新增' : '僅停止'), n_stopped: o.stopped.length, n_added: o.added.length, stopped: fmt(o.stopped), added: fmt(o.added) }))
+      .sort((a, b) => (a.kind === '級距重設' ? 0 : 1) - (b.kind === '級距重設' ? 0 : 1) || a.bank.localeCompare(b.bank));
+  } });
+
+dash.calc('insights', { title: '今日差異重點', description: '由異動、級距變動與利率紀錄歸納的重點句；依所選額度區間計算，排名與升降以同一區間內的資料為準。', inputs: ['moves', 'tiers', 'history'],
+  fn: (moves, tiers, hist) => {
+    const p = dash.params() || {}; const amt = (q) => { const m = /^(?:(\d+)億)?(?:(\d+)仟)?(?:(\d+)佰)?萬?$/.exec(q || ''); return m && (m[1] || m[2] || m[3]) ? (+(m[1] || 0)) * 10000 + (+(m[2] || 0)) * 1000 + (+(m[3] || 0)) * 100 : NaN; }; const inr = (q, p) => { const lo = p.amtmin || 0, hi = p.amtmax || 0; if (!lo && !hi) return true; const a = amt(q); return !isNaN(a) && a >= lo && (!hi || a <= hi); };
+    const f3 = (v) => (v === null || v === undefined ? '—' : v.toFixed(3));
+    const sg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
+    const nm = (a) => a.slice(0, 4).join('、') + (a.length > 4 ? '等' : '');
+    const out = [];
+    const adj = moves.filter((r) => r.type === '調升' || r.type === '調降');
+    const ups = adj.filter((r) => r.type === '調升').sort((a, b) => b.bp - a.bp), downs = adj.filter((r) => r.type === '調降').sort((a, b) => a.bp - b.bp);
+    if (adj.length) {
+      const avg = adj.reduce((s, r) => s + r.bp, 0) / adj.length;
+      const o = { id: 'adjust', label: '同額度調價', tone: avg > 0 ? 'up' : avg < 0 ? 'down' : 'flat', n_up: String(ups.length), n_down: String(downs.length), avg_bp: sg(Math.round(avg * 10) / 10) };
+      const tpl = ['調升 ', { f: 'n_up' }, ' 筆、調降 ', { f: 'n_down' }, ' 筆，平均 ', { f: 'avg_bp' }, ' bp。'];
+      if (ups.length) { o.up_bank = ups[0].bank; o.up_quota = ups[0].quota; o.up_bp = sg(ups[0].bp); tpl.push('升幅最大：', { f: 'up_bank' }, ' ', { f: 'up_quota' }, ' ', { f: 'up_bp' }, ' bp。'); }
+      if (downs.length) { o.down_bank = downs[0].bank; o.down_quota = downs[0].quota; o.down_bp = sg(downs[0].bp); tpl.push('降幅最大：', { f: 'down_bank' }, ' ', { f: 'down_quota' }, ' ', { f: 'down_bp' }, ' bp。'); }
+      o.tpl = tpl; out.push(o);
+    } else out.push({ id: 'adjust', label: '同額度調價', tone: 'flat', tpl: ['所選區間內，今日沒有同一額度的調升或調降。'] });
+    const dates = [...new Set(hist.map((r) => r['查詢日期']))].sort();
+    if (dates.length >= 2) {
+      const d0 = dates[dates.length - 2], d1 = dates[dates.length - 1];
+      const best = {};
+      hist.forEach((r) => { const v = r['固定利率(%)'], d = r['查詢日期']; if (v === null || (d !== d0 && d !== d1) || !inr(r['額度'], p)) return; best[d] = best[d] || {}; if (best[d][r['銀行']] === undefined || v > best[d][r['銀行']]) best[d][r['銀行']] = v; });
+      const top = (d) => { const e = Object.entries(best[d] || {}); if (!e.length) return null; const m = Math.max(...e.map((x) => x[1])); return { v: m, names: nm(e.filter((x) => x[1] === m).map((x) => x[0].replace(/^\d+/, ''))) }; };
+      const t0 = top(d0), t1 = top(d1);
+      if (t0 && t1) {
+        const o = { id: 'top', label: '市場最高', tone: t1.v > t0.v ? 'up' : t1.v < t0.v ? 'down' : 'flat', prev_top: f3(t0.v), prev_top_bank: t0.names, now_top: f3(t1.v), now_top_bank: t1.names };
+        o.tpl = t1.v === t0.v ? ['全市場最高大額利率維持 ', { f: 'now_top' }, '%（', { f: 'now_top_bank' }, '）。'] : ['全市場最高大額利率由 ', { f: 'prev_top' }, '%（', { f: 'prev_top_bank' }, '）變為 ', { f: 'now_top' }, '%（', { f: 'now_top_bank' }, '）。'];
+        out.push(o);
+      }
+      const rk = (d, code) => { const b = best[d] || {}, v = b[code]; if (v === undefined) return null; const vals = Object.values(b); return { v, rank: 1 + vals.filter((x) => x > v).length, n: vals.length, topv: Math.max(...vals) }; };
+      const code = Object.keys({ ...best[d0], ...best[d1] }).find((k) => /三信/.test(k));
+      const a = code && rk(d0, code), b = code && rk(d1, code);
+      if (a && b) {
+        const bp = Math.round((b.v - a.v) * 1000) / 10, gap = Math.round((b.topv - b.v) * 1000) / 10;
+        out.push({ id: 'san', label: '三信銀', mine: true, tone: bp > 0 ? 'up' : bp < 0 ? 'down' : 'flat', san_prev: f3(a.v), san_now: f3(b.v), san_bp: sg(bp), rank_prev: String(a.rank), rank_now: String(b.rank), n_banks: String(b.n), gap_bp: gap.toFixed(1),
+          tpl: ['最高大額利率 ', { f: 'san_prev' }, '% → ', { f: 'san_now' }, '%（', { f: 'san_bp' }, ' bp）；排名第 ', { f: 'rank_prev' }, ' 名 → 第 ', { f: 'rank_now' }, ' 名（共 ', { f: 'n_banks' }, ' 家），與第一名差 ', { f: 'gap_bp' }, ' bp。'] });
+      }
+      const chg = Object.keys(best[d1] || {}).filter((c) => best[d0] && best[d0][c] !== undefined && Math.abs(best[d1][c] - best[d0][c]) > 1e-9).map((c) => c.replace(/^\d+/, ''));
+      const adjB = new Set(adj.map((r) => r.bank)), onlyTier = chg.filter((n) => !adjB.has(n));
+      if (onlyTier.length) out.push({ id: 'tiernote', label: '閱讀提醒', tone: 'note', n_changed: String(chg.length), n_tier: String(onlyTier.length), tier_banks: nm(onlyTier),
+        tpl: ['最高利率有變動的 ', { f: 'n_changed' }, ' 家銀行中，', { f: 'n_tier' }, ' 家（', { f: 'tier_banks' }, '）是因新增或停止級距，不是同一額度調價。'] });
+    }
+    if (tiers.length) {
+      const na = tiers.reduce((s, r) => s + r.n_added, 0), ns = tiers.reduce((s, r) => s + r.n_stopped, 0), reset = tiers.filter((r) => r.kind === '級距重設').map((r) => r.bank);
+      const o = { id: 'tiers', label: '級距變動', tone: 'note', n_added: String(na), n_stopped: String(ns), n_reset: String(reset.length), reset_banks: nm(reset) };
+      o.tpl = reset.length ? ['新增 ', { f: 'n_added' }, ' 筆、停止 ', { f: 'n_stopped' }, ' 筆報價，其中 ', { f: 'n_reset' }, ' 家銀行重設級距（', { f: 'reset_banks' }, '）。'] : ['新增 ', { f: 'n_added' }, ' 筆、停止 ', { f: 'n_stopped' }, ' 筆報價，沒有銀行同時停止與新增級距。'];
+      out.push(o);
+    }
+    const order = { san: 0, adjust: 1, top: 2, tiers: 3, tiernote: 4 };
+    return out.sort((a, b) => order[a.id] - order[b.id]);
+  } });
+
+dash.calc('ranking', { title: '各銀行最高大額利率排行', description: '最新基準中，每家銀行取最高的大額利率；同利率同名次，沒有報價的銀行不列入。', inputs: ['latest'],
+  fn: (latest) => {
+    const p = dash.params() || {}; const amt = (q) => { const m = /^(?:(\d+)億)?(?:(\d+)仟)?(?:(\d+)佰)?萬?$/.exec(q || ''); return m && (m[1] || m[2] || m[3]) ? (+(m[1] || 0)) * 10000 + (+(m[2] || 0)) * 1000 + (+(m[3] || 0)) * 100 : NaN; }; const inr = (q, p) => { const lo = p.amtmin || 0, hi = p.amtmax || 0; if (!lo && !hi) return true; const a = amt(q); return !isNaN(a) && a >= lo && (!hi || a <= hi); };
+    const best = {};
+    latest.forEach((r) => {
+      const v = r['固定利率(%)']; if (v === null || !inr(r['額度'], p)) return;
+      const b = r['銀行'];
+      if (!best[b] || v > best[b].best) best[b] = { bank: b.replace(/^\d+/, ''), code: b, best: v, quota: r['額度'] };
+    });
+    const rows = Object.values(best).sort((a, b) => b.best - a.best || a.code.localeCompare(b.code));
+    rows.forEach((r) => { r.rank = 1 + rows.filter((o) => o.best > r.best).length; r.sanshin = /三信/.test(r.code); });
+    return rows;
+  } });
+
+dash.calc('bankcmp', { title: '各銀行最高大額利率：前次與今日', description: '利率紀錄中最近兩個查詢日，各銀行最高大額利率，只列有變動者；增減單位為基點。', inputs: ['history'],
+  fn: (hist) => {
+    const p = dash.params() || {}; const amt = (q) => { const m = /^(?:(\d+)億)?(?:(\d+)仟)?(?:(\d+)佰)?萬?$/.exec(q || ''); return m && (m[1] || m[2] || m[3]) ? (+(m[1] || 0)) * 10000 + (+(m[2] || 0)) * 1000 + (+(m[3] || 0)) * 100 : NaN; }; const inr = (q, p) => { const lo = p.amtmin || 0, hi = p.amtmax || 0; if (!lo && !hi) return true; const a = amt(q); return !isNaN(a) && a >= lo && (!hi || a <= hi); };
+    const dates = [...new Set(hist.map((r) => r['查詢日期']))].sort();
+    if (dates.length < 2) return [];
+    const d0 = dates[dates.length - 2], d1 = dates[dates.length - 1];
+    const best = {};
+    hist.forEach((r) => {
+      const v = r['固定利率(%)'], d = r['查詢日期'];
+      if (v === null || (d !== d0 && d !== d1) || !inr(r['額度'], p)) return;
+      const b = r['銀行']; best[b] = best[b] || {};
+      if (best[b][d] === undefined || v > best[b][d]) best[b][d] = v;
+    });
+    return Object.entries(best).map(([code, o]) => ({ code, bank: code.replace(/^\d+/, ''), prev: o[d0] === undefined ? null : o[d0], now: o[d1] === undefined ? null : o[d1], prev_date: d0, date: d1 }))
+      .filter((r) => r.prev !== null && r.now !== null && Math.abs(r.now - r.prev) > 1e-9)
+      .map((r) => ({ ...r, diff: Math.round((r.now - r.prev) * 1000) / 10, sanshin: /三信/.test(r.code) }))
+      .sort((a, b) => b.diff - a.diff);
+  } });
+
+dash.calc('sanshin', { title: '三信銀大額級距利率', description: '最新基準中三信銀有報價的各大額級距。', inputs: ['latest'],
+  fn: (latest) => { const p = dash.params() || {}; const amt = (q) => { const m = /^(?:(\d+)億)?(?:(\d+)仟)?(?:(\d+)佰)?萬?$/.exec(q || ''); return m && (m[1] || m[2] || m[3]) ? (+(m[1] || 0)) * 10000 + (+(m[2] || 0)) * 1000 + (+(m[3] || 0)) * 100 : NaN; }; const inr = (q, p) => { const lo = p.amtmin || 0, hi = p.amtmax || 0; if (!lo && !hi) return true; const a = amt(q); return !isNaN(a) && a >= lo && (!hi || a <= hi); }; return latest.filter((r) => /三信/.test(r['銀行']) && r['固定利率(%)'] !== null && inr(r['額度'], p)).map((r) => ({ quota: r['額度'], rate: r['固定利率(%)'] })).sort((a, b) => b.rate - a.rate); } });
+
+dash.calc('summary', { title: '今日摘要', description: '最新查詢日的異動件數、三信銀最高利率與排名。', inputs: ['changes', 'latest'],
+  fn: (changes, latest) => {
+    const p = dash.params() || {}; const amt = (q) => { const m = /^(?:(\d+)億)?(?:(\d+)仟)?(?:(\d+)佰)?萬?$/.exec(q || ''); return m && (m[1] || m[2] || m[3]) ? (+(m[1] || 0)) * 10000 + (+(m[2] || 0)) * 1000 + (+(m[3] || 0)) * 100 : NaN; }; const inr = (q, p) => { const lo = p.amtmin || 0, hi = p.amtmax || 0; if (!lo && !hi) return true; const a = amt(q); return !isNaN(a) && a >= lo && (!hi || a <= hi); };
+    if (!latest.length) return [];
+    const date = latest[0]['查詢日期'];
+    const cur = changes.filter((r) => r['查詢日期'] === date && inr(r['額度'], p));
+    const cnt = (t) => cur.filter((r) => r['異動類型'] === t).length;
+    const best = {};
+    latest.forEach((r) => { const v = r['固定利率(%)']; if (v === null || !inr(r['額度'], p)) return; best[r['銀行']] = Math.max(best[r['銀行']] === undefined ? -1 : best[r['銀行']], v); });
+    const sanKey = Object.keys(best).find((k) => /三信/.test(k));
+    const vals = Object.values(best);
+    const sb = sanKey === undefined ? null : best[sanKey];
+    return [{
+      date, prev: cur.length ? cur[0]['前次基準日'] : '無異動', up: cnt('調升'), down: cnt('調降'), added: cnt('新增報價'), removed: cnt('停止報價'),
+      banks_changed: new Set(cur.filter((r) => r['異動類型'] === '調升' || r['異動類型'] === '調降').map((r) => r['銀行'])).size,
+      san_best: sb, san_rank: sb === null ? null : 1 + vals.filter((v) => v > sb).length, n_banks: vals.length
+    }];
+  } });
+
+
+/* ---------- 畫面 ---------- */
+(() => {
+  const root = document.querySelector('.jv');
+  if (root && dash.colors) {
+    root.style.setProperty('--up', dash.colors[0]);
+    root.style.setProperty('--down', dash.colors[1]);
+    root.style.setProperty('--add', dash.colors[2] || dash.colors[0]);
+    root.style.setProperty('--mine', dash.colors[3] || dash.colors[2]);
+  }
+  document.querySelectorAll('.jv .mixlab i').forEach((i) => {
+    const k = i.className.replace('mk-', '');
+    i.style.background = k === 'stop' ? 'var(--cds-chart-muted)' : `var(--${k})`;
+  });
+})();
+window.jv = window.jv || { bank: null, type: null, rankAll: false, sort: { key: null, dir: -1 } };
+const S = window.jv;
+const NUMF = new Set(['prev', 'now', 'bp']);
+function syncUI() {
+  const root = document.querySelector('.jv');
+  if (root) { root.classList.toggle('typing', !!S.type); }
+  document.querySelectorAll('.jv button.tile[data-type]').forEach((b) => { const on = S.type === b.dataset.type; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  document.querySelectorAll('.jv .selbar').forEach((bar) => { bar.hidden = !(S.bank || S.type); });
+  document.querySelectorAll('.jv .seg button').forEach((b) => b.setAttribute('aria-pressed', ((b.dataset.rank === 'all') === S.rankAll) ? 'true' : 'false'));
+  document.querySelectorAll('.jv table[data-sortable] th[data-field]').forEach((th) => th.setAttribute('aria-sort', S.sort.key === th.dataset.field ? (S.sort.dir > 0 ? 'ascending' : 'descending') : 'none'));
+}
+function update() { syncUI(); ['moveschart', 'cmpchart', 'rankchart', 'movetable', 'selname', 'mix', 'tierlist'].forEach((n) => dash.draw(n)); }
+function pickBank(b) { S.bank = S.bank === b ? null : b; update(); }
+function clearAll() { S.bank = null; S.type = null; update(); }
+function typeBanks() { if (!S.type) return null; const g = dash.data('moves'); if (g.status !== 'ok') return null; return new Set(g.data.filter((r) => r.type === S.type).map((r) => r.bank)); }
+function dimBank(bank, tb) { return !!((S.bank && bank !== S.bank) || (tb && !tb.has(bank))); }
+function interactive(row, labelFn) {
+  row.classed('sel', (d) => S.bank === d.bank).attr('tabindex', 0).attr('role', 'button').attr('aria-label', labelFn)
+    .on('click', (ev, d) => pickBank(d.bank))
+    .on('keydown', (ev, d) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pickBank(d.bank); } });
+}
+document.querySelectorAll('.jv button.tile[data-type]').forEach((b) => b.addEventListener('click', () => { S.type = S.type === b.dataset.type ? null : b.dataset.type; update(); }));
+document.querySelectorAll('.jv #jv-clear').forEach((b) => b.addEventListener('click', clearAll));
+document.querySelectorAll('.jv .seg button').forEach((b) => b.addEventListener('click', () => { S.rankAll = b.dataset.rank === 'all'; update(); }));
+document.querySelectorAll('.jv table[data-sortable] th[data-field]').forEach((th) => {
+  th.setAttribute('tabindex', '0');
+  const go = () => { const k = th.dataset.field; if (S.sort.key === k) S.sort.dir = -S.sort.dir; else { S.sort.key = k; S.sort.dir = NUMF.has(k) ? -1 : 1; } update(); };
+  th.addEventListener('click', go);
+  th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.bank || S.type)) clearAll(); });
+syncUI();
+const AMTS = [[0, 0], [0, 1000], [1000, 10000], [10000, 0]];
+function amtSync() {
+  const p = dash.params() || {}, lo = Number(p.amtmin) || 0, hi = Number(p.amtmax) || 0;
+  document.querySelectorAll('.jv #amtmin').forEach((s) => { s.value = String(lo); });
+  document.querySelectorAll('.jv #amtmax').forEach((s) => { s.value = String(hi); });
+  document.querySelectorAll('.jv .filters .seg button').forEach((b) => { const [a, c] = b.dataset.amt.split(',').map(Number); b.setAttribute('aria-pressed', (a === lo && c === hi) ? 'true' : 'false'); });
+  document.querySelectorAll('.jv #amtreset').forEach((b) => { b.disabled = !lo && !hi; });
+}
+function amtSet(lo, hi) { if (hi && lo > hi) hi = lo; dash.setParams({ amtmin: lo, amtmax: hi }); amtSync(); }
+document.querySelectorAll('.jv .filters .seg button').forEach((b) => b.addEventListener('click', () => { const [a, c] = b.dataset.amt.split(',').map(Number); amtSet(a, c); }));
+document.querySelectorAll('.jv #amtmin').forEach((s) => s.addEventListener('change', () => { const p = dash.params() || {}; amtSet(Number(s.value), Number(p.amtmax) || 0); }));
+document.querySelectorAll('.jv #amtmax').forEach((s) => s.addEventListener('change', () => { const p = dash.params() || {}; amtSet(Number(p.amtmin) || 0, Number(s.value)); }));
+document.querySelectorAll('.jv #amtreset').forEach((b) => b.addEventListener('click', () => amtSet(0, 0)));
+dash.onData(amtSync);
+const AMTLAB = { 0: '不限', 100: '1佰萬', 300: '3佰萬', 500: '5佰萬', 1000: '1仟萬', 3000: '3仟萬', 5000: '5仟萬', 10000: '1億', 20000: '2億', 50000: '5億' };
+dash.draw('range', (el) => {
+  const p = dash.params() || {}, lo = Number(p.amtmin) || 0, hi = Number(p.amtmax) || 0;
+  el.textContent = (!lo && !hi) ? '不限' : (hi ? `${lo ? AMTS_LAB(lo) : '不限'} – ${AMTS_LAB(hi)}` : `${AMTS_LAB(lo)} 以上`);
+});
+function AMTS_LAB(v) { return AMTLAB[v] || (v >= 10000 ? (v / 10000) + '億' : v + '萬'); }
+
+dash.draw('selname', (el) => { el.textContent = [S.bank, S.type].filter(Boolean).join(' · ') || '—'; });
+
+const animOK = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+const drawn = new Set();
+function firstTime(name) { if (drawn.has(name)) return false; drawn.add(name); return animOK(); }
+
+dash.draw('sum', (el) => {
+  const g = dash.data('summary');
+  el.classList.toggle('dash-skeleton', g.status === 'loading');
+  if (g.status !== 'ok' || !g.data.length) { el.textContent = '—'; return; }
+  const v = g.data[0][el.dataset.field];
+  el.textContent = (v === null || v === undefined) ? '—' : (el.dataset.fmt === 'r3' ? fmt3(v) : String(v));
+});
+
+dash.draw('mix', (el) => {
+  const g = dash.data('summary');
+  el.classList.toggle('dash-skeleton', g.status === 'loading');
+  if (g.status !== 'ok' || !g.data.length) { el.replaceChildren(); return; }
+  const s = g.data[0];
+  const parts = [['調升', s.up, 'var(--up)'], ['調降', s.down, 'var(--down)'], ['新增報價', s.added, 'var(--add)'], ['停止報價', s.removed, 'var(--cds-chart-muted)']].filter((p) => p[1] > 0);
+  const tot = d3.sum(parts, (p) => p[1]);
+  if (!tot) { note(el, '今日無異動'); return; }
+  const W = Math.max(240, el.clientWidth), H = 12, gap = 3;
+  const x = d3.scaleLinear([0, tot], [0, W - gap * (parts.length - 1)]);
+  let acc = 0;
+  const svg = mkSvg(W, H, '今日異動組成');
+  let tip;
+  parts.forEach((p, i) => {
+    const x0 = x(acc) + gap * i;
+    svg.append('rect').attr('x', x0).attr('y', 0).attr('height', H).attr('width', Math.max(2, x(p[1]))).attr('rx', 3).style('fill', p[2])
+      .style('opacity', S.type && S.type !== p[0] ? 0.3 : 1)
+      .on('pointermove', (ev) => tip.show(ev, `${p[0]}：${p[1]} 筆（點選篩選）`)).on('pointerleave', () => tip.hide())
+      .on('click', () => { S.type = S.type === p[0] ? null : p[0]; update(); });
+    acc += p[1];
+  });
+  if (firstTime('mix')) svg.attr('class', 'grow');
+  el.replaceChildren(svg.node()); tip = tipFor(el);
+});
+
+dash.draw('moveschart', (el) => {
+  const all = ready(el, 'moves'); if (!all) return;
+  const rows = all.filter((r) => r.type === '調升' || r.type === '調降').sort((a, b) => b.bp - a.bp);
+  if (!rows.length) { note(el, '本日沒有調升或調降。'); return; }
+  const W = Math.max(300, el.clientWidth), rh = 46, mt = 2, mb = 24;
+  const labW = W < 480 ? 84 : 108, valW = W < 480 ? 92 : 108;
+  const x0 = labW + 12, x1 = W - valW - 8, H = mt + rows.length * rh + mb;
+  const ext = d3.extent(rows, (r) => r.bp);
+  const x = d3.scaleLinear([Math.min(0, ext[0]) * 1.04, Math.max(0, ext[1]) * 1.08 + 1], [x0, x1]);
+  const svg = mkSvg(W, H, '各筆利率調整的增減基點長條圖');
+  const ticks = x.ticks(W < 480 ? 4 : 6);
+  svg.append('g').attr('class', 'grid').selectAll('line').data(ticks).join('line').attr('x1', (d) => x(d)).attr('x2', (d) => x(d)).attr('y1', mt).attr('y2', H - mb);
+  svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - mb})`).call(d3.axisBottom(x).tickValues(ticks).tickFormat((d) => (d > 0 ? '+' + d : String(d))).tickSize(0).tickPadding(8));
+  let tip;
+  const anim = firstTime('moves');
+  const row = svg.selectAll('g.row').data(rows).join('g').attr('class', (d) => 'row' + (d.sanshin ? ' mine' : '')).attr('transform', (d, i) => `translate(0,${mt + i * rh})`)
+    .classed('dim', (d) => !!((S.bank && d.bank !== S.bank) || (S.type && d.type !== S.type)))
+    .on('pointermove', (ev, d) => tip.show(ev, `${d.bank} ${d.quota}　${fmt3(d.prev)}% → ${fmt3(d.now)}%　${fmtBp(d.bp)} bp`))
+    .on('pointerleave', () => tip.hide());
+  interactive(row, (d) => `${d.bank} ${d.quota} ${fmtBp(d.bp)} bp，點選聚焦此銀行`);
+  row.append('rect').attr('class', 'band').attr('x', 0).attr('y', 2).attr('width', W).attr('height', rh - 4).attr('rx', 6);
+  row.append('rect').attr('class', 'track').attr('x', x0).attr('y', 15).attr('width', x1 - x0).attr('height', 16).attr('rx', 4);
+  const bar = row.append('rect').attr('y', 15).attr('height', 16).attr('rx', 4).style('fill', (d) => (d.type === '調升' ? 'var(--up)' : 'var(--down)'));
+  const fx = (d) => Math.min(x(0), x(d.bp)), fw = (d) => Math.max(2, Math.abs(x(d.bp) - x(0)));
+  if (anim) bar.attr('x', x(0)).attr('width', 0).transition().duration(600).ease(d3.easeCubicOut).attr('x', fx).attr('width', fw);
+  else bar.attr('x', fx).attr('width', fw);
+  svg.append('line').attr('class', 'zero').attr('x1', x(0)).attr('x2', x(0)).attr('y1', mt + 6).attr('y2', H - mb);
+  row.append('text').attr('class', 'l1').attr('x', labW).attr('y', 21).attr('text-anchor', 'end').text((d) => d.bank);
+  row.append('text').attr('class', 'l2').attr('x', labW).attr('y', 36).attr('text-anchor', 'end').text((d) => d.quota);
+  row.append('text').attr('class', 'v').attr('x', W - 4).attr('y', 21).attr('text-anchor', 'end').style('fill', (d) => (d.type === '調升' ? 'var(--up)' : 'var(--down)')).text((d) => fmtBp(d.bp));
+  row.append('text').attr('class', 'l2').attr('x', W - 4).attr('y', 36).attr('text-anchor', 'end').text((d) => fmt3(d.prev) + ' → ' + fmt3(d.now));
+  el.replaceChildren(svg.node()); tip = tipFor(el);
+});
+
+dash.draw('cmpchart', (el) => {
+  const rows = ready(el, 'bankcmp'); if (!rows) return;
+  const W = Math.max(300, el.clientWidth), rh = 34, mt = 2, mb = 24;
+  const labW = W < 480 ? 70 : 96, valW = W < 480 ? 92 : 120;
+  const x0 = labW + 14, x1 = W - valW - 10, H = mt + rows.length * rh + mb;
+  const lo = d3.min(rows, (r) => Math.min(r.prev, r.now)), hi = d3.max(rows, (r) => Math.max(r.prev, r.now));
+  const x = d3.scaleLinear([Math.max(0, lo - 0.1), hi + 0.1], [x0, x1]).nice();
+  const svg = mkSvg(W, H, '各銀行最高大額利率在前次基準日與今日的比較');
+  const ticks = x.ticks(W < 480 ? 4 : 7);
+  svg.append('g').attr('class', 'grid').selectAll('line').data(ticks).join('line').attr('x1', (d) => x(d)).attr('x2', (d) => x(d)).attr('y1', mt).attr('y2', H - mb);
+  svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - mb})`).call(d3.axisBottom(x).tickValues(ticks).tickFormat((d) => d.toFixed(1)).tickSize(0).tickPadding(8));
+  let tip;
+  const anim = firstTime('cmp');
+  const row = svg.selectAll('g.row').data(rows).join('g').attr('class', (d) => 'row' + (d.sanshin ? ' mine' : '')).attr('transform', (d, i) => `translate(0,${mt + i * rh})`)
+    .on('pointermove', (ev, d) => tip.show(ev, `${d.bank}　${fmt3(d.prev)}% → ${fmt3(d.now)}%　${fmtBp(d.diff)} bp`))
+    .on('pointerleave', () => tip.hide());
+  const tbc = typeBanks();
+  row.classed('dim', (d) => dimBank(d.bank, tbc));
+  interactive(row, (d) => `${d.bank} 最高利率 ${fmt3(d.prev)} 到 ${fmt3(d.now)}，點選聚焦此銀行`);
+  const col = (d) => (d.diff > 0 ? 'var(--up)' : 'var(--down)');
+  const cy = rh / 2;
+  row.append('rect').attr('class', 'band').attr('x', 0).attr('y', 1).attr('width', W).attr('height', rh - 2).attr('rx', 6);
+  const ln = row.append('line').attr('x1', (d) => x(d.prev)).attr('y1', cy).attr('y2', cy).style('stroke-width', 4).style('stroke-linecap', 'round').style('stroke', col).style('opacity', 0.45);
+  row.append('circle').attr('cx', (d) => x(d.prev)).attr('cy', cy).attr('r', 5).style('fill', 'var(--color-panel)').style('stroke', 'var(--cds-chart-axis)').style('stroke-width', 2);
+  const dot = row.append('circle').attr('cy', cy).attr('r', 6).style('fill', col).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+  if (anim) {
+    ln.attr('x2', (d) => x(d.prev)).transition().duration(650).ease(d3.easeCubicOut).attr('x2', (d) => x(d.now));
+    dot.attr('cx', (d) => x(d.prev)).transition().duration(650).ease(d3.easeCubicOut).attr('cx', (d) => x(d.now));
+  } else { ln.attr('x2', (d) => x(d.now)); dot.attr('cx', (d) => x(d.now)); }
+  row.append('text').attr('class', 'l1').attr('x', labW).attr('y', cy + 4).attr('text-anchor', 'end').text((d) => d.bank);
+  row.append('text').attr('class', 'v').attr('x', W - 4).attr('y', cy - 1).attr('text-anchor', 'end').style('fill', col).text((d) => fmtBp(d.diff) + ' bp');
+  row.append('text').attr('class', 'l2').attr('x', W - 4).attr('y', cy + 12).attr('text-anchor', 'end').text((d) => fmt3(d.prev) + ' → ' + fmt3(d.now));
+  el.replaceChildren(svg.node()); tip = tipFor(el);
+});
+
+dash.draw('rankchart', (el) => {
+  const all = ready(el, 'ranking'); if (!all) return;
+  let rows = S.rankAll ? all.slice() : all.slice(0, 12);
+  all.forEach((r) => { if ((r.sanshin || r.bank === S.bank) && !rows.includes(r)) rows.push(r); });
+  const W = Math.max(280, el.clientWidth), rh = 30, mt = 0, mb = 24;
+  const labW = W < 420 ? 96 : 116, x0 = labW, x1 = W - 52, H = mt + rows.length * rh + mb;
+  const x = d3.scaleLinear([0, d3.max(rows, (r) => r.best) * 1.04], [x0, x1]);
+  const svg = mkSvg(W, H, '各銀行最高大額利率排行');
+  const ticks = x.ticks(4);
+  svg.append('g').attr('class', 'grid').selectAll('line').data(ticks).join('line').attr('x1', (d) => x(d)).attr('x2', (d) => x(d)).attr('y1', mt).attr('y2', H - mb);
+  svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - mb})`).call(d3.axisBottom(x).tickValues(ticks).tickFormat((d) => d.toFixed(1)).tickSize(0).tickPadding(8));
+  let tip;
+  const anim = firstTime('rank');
+  const row = svg.selectAll('g.row').data(rows).join('g').attr('class', (d) => 'row' + (d.sanshin ? ' mine' : '')).attr('transform', (d, i) => `translate(0,${mt + i * rh})`)
+    .on('pointermove', (ev, d) => tip.show(ev, `第 ${d.rank} 名　${d.bank}　${fmt3(d.best)}%（${d.quota}）`))
+    .on('pointerleave', () => tip.hide());
+  const tbr = typeBanks();
+  row.classed('dim', (d) => dimBank(d.bank, tbr));
+  interactive(row, (d) => `第 ${d.rank} 名 ${d.bank} ${fmt3(d.best)}%，點選聚焦此銀行`);
+  row.append('rect').attr('class', 'band').attr('x', 0).attr('y', 1).attr('width', W).attr('height', rh - 2).attr('rx', 6);
+  const bar = row.append('rect').attr('x', x0).attr('y', 8).attr('height', rh - 16).attr('rx', 3).style('fill', (d) => (d.sanshin ? 'var(--mine)' : 'var(--cds-chart-muted)'));
+  if (anim) bar.attr('width', 0).transition().duration(600).delay((d, i) => i * 25).ease(d3.easeCubicOut).attr('width', (d) => Math.max(2, x(d.best) - x0));
+  else bar.attr('width', (d) => Math.max(2, x(d.best) - x0));
+  row.append('text').attr('class', 'l2').attr('x', 22).attr('y', rh / 2 + 4).attr('text-anchor', 'end').text((d) => d.rank);
+  row.append('text').attr('class', 'l1').attr('x', 30).attr('y', rh / 2 + 4).text((d) => d.bank);
+  row.append('text').attr('class', 'v').attr('x', (d) => x(d.best) + 6).attr('y', rh / 2 + 4).text((d) => fmt3(d.best));
+  el.replaceChildren(svg.node()); tip = tipFor(el);
+});
+
+dash.draw('insights', (el) => {
+  const rows = ready(el, 'insights'); if (!rows) return;
+  el.replaceChildren(...rows.map((r) => {
+    const box = document.createElement('div'); box.className = 'ins ' + (r.tone || '') + (r.mine ? ' mine' : '');
+    const lab = document.createElement('span'); lab.className = 'ilab'; lab.textContent = r.label;
+    const tx = document.createElement('p');
+    (r.tpl || []).forEach((s) => {
+      if (typeof s === 'string') { tx.append(s); return; }
+      const b = document.createElement('b'); b.textContent = r[s.f]; b.setAttribute('data-source', 'insights'); b.setAttribute('data-field', s.f); b.setAttribute('data-where', 'id=' + r.id); tx.append(b);
+    });
+    box.append(lab, tx); return box;
+  }));
+});
+
+dash.draw('tierlist', (el) => {
+  const g = dash.data('tiers');
+  el.classList.toggle('dash-skeleton', g.status === 'loading');
+  if (g.status === 'loading') return;
+  if (g.status !== 'ok') { note(el, g.status === 'error' ? '資料載入失敗，請稍後重新整理。' : '需要連線或授權後才會顯示。'); return; }
+  let rows = g.data.filter((r) => !S.bank || r.bank === S.bank);
+  if (S.type === '新增報價') rows = rows.filter((r) => r.n_added > 0);
+  else if (S.type === '停止報價') rows = rows.filter((r) => r.n_stopped > 0);
+  else if (S.type) rows = [];
+  if (!rows.length) { note(el, S.type === '調升' || S.type === '調降' ? '這個類型沒有級距變動。' : '本日沒有級距變動。'); return; }
+  const mk = (tag, cls, text, field, r) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; if (field) { e.setAttribute('data-source', 'tiers'); e.setAttribute('data-field', field); e.setAttribute('data-where', 'bank=' + encodeURIComponent(r.bank)); } return e; };
+  el.replaceChildren(...rows.map((r) => {
+    const c = document.createElement('div'); c.className = 'tier' + (r.sanshin ? ' mine' : '') + (S.bank === r.bank ? ' sel' : '');
+    c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', r.bank + ' ' + r.kind + '，點選聚焦此銀行');
+    c.onclick = () => pickBank(r.bank); c.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickBank(r.bank); } };
+    const head = document.createElement('div'); head.className = 'th2'; head.append(mk('b', '', r.bank, 'bank', r), mk('span', 'tag2', r.kind, 'kind', r)); c.append(head);
+    if (r.n_stopped) { const l = document.createElement('div'); l.className = 'ln st'; const e = document.createElement('em'); e.textContent = '停止'; l.append(e, mk('span', '', r.stopped, 'stopped', r)); c.append(l); }
+    if (r.n_added) { const l = document.createElement('div'); l.className = 'ln'; const e = document.createElement('em'); e.textContent = '新增'; l.append(e, mk('span', '', r.added, 'added', r)); c.append(l); }
+    return c;
+  }));
+});
+
+dash.draw('movetable', (tb) => {
+  const g = dash.data('moves');
+  if (g.status !== 'ok') { tb.replaceChildren(); return; }
+  const cls = { '調升': 'up', '調降': 'down', '新增報價': 'add', '停止報價': 'stop' };
+  const glyph = { '調升': '▲', '調降': '▼', '新增報價': '＋', '停止報價': '－' };
+  let rows = g.data.filter((r) => (!S.bank || r.bank === S.bank) && (!S.type || r.type === S.type));
+  if (S.sort.key) {
+    const k = S.sort.key, dir = S.sort.dir;
+    rows = rows.slice().sort((a, b) => {
+      const x = a[k], y = b[k];
+      if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1;
+      return (NUMF.has(k) ? x - y : String(x).localeCompare(String(y), 'zh-Hant')) * dir;
+    });
+  }
+  if (!rows.length) { const tr = document.createElement('tr'); const td = CELL(tr, '沒有符合條件的異動', 'empty'); td.colSpan = 6; tb.replaceChildren(tr); return; }
+  tb.replaceChildren(...rows.map((r) => {
+    const tr = document.createElement('tr'); tr.dataset.key = r.key; tr.className = (r.sanshin ? 'mine' : '') + (S.bank === r.bank ? ' sel' : '');
+    tr.tabIndex = 0; tr.onclick = () => pickBank(r.bank); tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickBank(r.bank); } };
+    CELL(tr, r.bank); CELL(tr, r.quota, 'q');
+    const td = CELL(tr, ''); const s = document.createElement('span'); s.className = 'pill ' + (cls[r.type] || ''); s.textContent = (glyph[r.type] || '') + ' ' + r.type; td.append(s);
+    CELL(tr, r.prev === null ? '—' : fmt3(r.prev), 'n'); CELL(tr, r.now === null ? '—' : fmt3(r.now), 'n');
+    CELL(tr, r.bp === null ? '—' : fmtBp(r.bp), 'n' + (r.bp > 0 ? ' bp-up' : r.bp < 0 ? ' bp-down' : ''));
+    return tr;
+  }));
+});
+
+dash.draw('santable', (tb) => {
+  const g = dash.data('sanshin');
+  if (g.status !== 'ok') { tb.replaceChildren(); return; }
+  tb.replaceChildren(...g.data.map((r) => { const tr = document.createElement('tr'); tr.dataset.key = r.quota; CELL(tr, r.quota); CELL(tr, fmt3(r.rate), 'n'); return tr; }));
+});
+
+
+/* ===== 資料載入：優先讀 Google 試算表（需開放「知道連結者可檢視」），失敗改用內建快照 ===== */
+const CONFIG = {
+  live: true,                                                   // 改成 false 就只用內建快照，不連到 Google
+  sheetId: '1CXphrjoTDu7RL8HKhtAvOASfU4aKe8qAOE5l8S8hh8E',
+  latestTab: '最新基準',
+  changesTab: '異動紀錄',
+  timeoutMs: 8000
+};
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x !== ''));
+}
+const normDate = (s) => { const m = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec((s || '').trim()); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : s; };
+async function fetchTab(tab) {
+  const url = `https://docs.google.com/spreadsheets/d/${CONFIG.sheetId}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(tab)}`;
+  let t;
+  const timeout = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('timeout')), CONFIG.timeoutMs); });
+  try {
+    const r = await Promise.race([fetch(url), timeout]);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rows = parseCSV(await r.text());
+    rows.forEach((r2, i) => { if (i > 0) { r2[0] = normDate(r2[0]); if (r2[1] && /^\d{4}-\d{2}-\d{2}$/.test(normDate(r2[1])) ) r2[1] = normDate(r2[1]); } });
+    return rows;
+  } finally { clearTimeout(t); }
+}
+function buildHistory(latest, changes) {
+  const d1 = latest.length ? latest[0]['查詢日期'] : null;
+  const cur = changes.filter((r) => r['查詢日期'] === d1);
+  if (!d1 || !cur.length) return latest;
+  const d0 = cur[0]['前次基準日'];
+  const prev = new Map();
+  latest.forEach((r) => { if (r['固定利率(%)'] !== null) prev.set(r['銀行'] + '|' + r['額度'], { '查詢日期': d0, '銀行': r['銀行'], '額度': r['額度'], '固定利率(%)': r['固定利率(%)'] }); });
+  cur.forEach((c) => {
+    const k = c['銀行'] + '|' + c['額度'];
+    if (c['異動類型'] === '新增報價') prev.delete(k);
+    else prev.set(k, { '查詢日期': d0, '銀行': c['銀行'], '額度': c['額度'], '固定利率(%)': c['原利率(%)'] });
+  });
+  return latest.concat([...prev.values()]);
+}
+function publish(latestVals, changesVals, label) {
+  const I = window.__dashInternals;
+  const latest = I.loaderRows('latest', latestVals), changes = I.loaderRows('changes', changesVals);
+  I.set('latest', 'ok', latest); I.set('changes', 'ok', changes); I.set('history', 'ok', buildHistory(latest, changes));
+  const src = document.getElementById('jv-src'); if (src) src.textContent = label;
+  const live=label.indexOf('即時')>=0, pl=document.getElementById('pill'); if(pl){pl.className='pillst'+(live?'':' off');document.getElementById('pilltx').textContent=live?'已連線 Google 試算表':'內建快照（非即時）';}
+  I.render();
+}
+window.__reload = async function start() {
+  const I = window.__dashInternals;
+  I.render();
+  const snapLabel = '資料：內建快照（查詢日 ' + SNAPSHOT.date + '）';
+  if (CONFIG.live) {
+    try {
+      const [l, c] = await Promise.all([fetchTab(CONFIG.latestTab), fetchTab(CONFIG.changesTab)]);
+      if (l.length < 20 || l[0][0].indexOf('查詢日期') < 0) throw new Error('最新基準格式不符');
+      const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      publish(l, c, '資料：Google 試算表即時讀取（查詢日 ' + l[1][0] + '，頁面載入於 ' + hm + '）');
+      return;
+    } catch (e) { console.warn('即時讀取失敗，改用內建快照：', e); }
+  }
+  publish([['查詢日期', '銀行', '利率項目', '存期', '額度', '固定利率(%)']].concat(SNAPSHOT.latest),
+          [['查詢日期', '前次基準日', '銀行', '額度', '異動類型', '原利率(%)', '新利率(%)', '增減(bp)']].concat(SNAPSHOT.changes),
+          CONFIG.live ? snapLabel + '；即時讀取失敗，顯示的可能不是最新資料' : snapLabel);
+};
+window.__reload();
+document.getElementById('rbtn').onclick=()=>window.__reload();
+</script>
+</body>
+</html>
